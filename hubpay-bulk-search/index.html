@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HubPay — Record Search Bulk Upload Prototype</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f8fafc;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    font-size: 13px;
+    color: #1e293b;
+  }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    width: 180px;
+    min-width: 180px;
+    background: #1a2535;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    flex-shrink: 0;
+  }
+
+  #sidebar-header { padding: 18px 16px 10px; }
+
+  #sidebar-title {
+    color: #fff;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+
+  #prototype-badge {
+    display: inline-block;
+    margin-top: 5px;
+    background: #f59e0b;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  .nav-item {
+    display: block;
+    width: 100%;
+    background: none;
+    border: none;
+    border-left: 3px solid transparent;
+    color: #94a3b8;
+    font-size: 13px;
+    text-align: left;
+    padding: 9px 16px;
+    cursor: pointer;
+  }
+  .nav-item:hover { background: #243044; color: #e2e8f0; }
+  .nav-item.active {
+    background: #243044;
+    color: #fff;
+    border-left-color: #3b82f6;
+    font-weight: 600;
+  }
+
+  #sidebar-spacer { flex: 1; }
+
+  #nav-logout {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 16px;
+    color: #94a3b8;
+    font-size: 13px;
+    cursor: pointer;
+    background: #111d2c;
+    border: none;
+    width: 100%;
+    text-align: left;
+  }
+  #nav-logout:hover { color: #e2e8f0; }
+
+  /* ── MAIN ── */
+  #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  .page-inner {
+    flex: 1;
+    overflow-y: auto;
+    padding: 22px 26px 24px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .page-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 14px;
+  }
+
+  /* ── TOOLBAR ── */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .btn-toolbar {
+    background: #fff;
+    color: #374151;
+    border: 1px solid #d1d5db;
+    padding: 6px 13px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .btn-toolbar:hover { background: #f9fafb; }
+  .btn-toolbar.btn-dark {
+    background: #374151;
+    color: #fff;
+    border-color: #374151;
+  }
+  .btn-toolbar.btn-dark:hover { background: #1f2937; }
+
+  /* ── FILTER CHIPS ROW ── */
+  .filters-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+
+  .filter-chip {
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    padding: 5px 10px;
+    font-size: 12px;
+    color: #374151;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .filter-chip:hover { border-color: #93c5fd; background: #f8fafc; }
+  .filter-chip.active { border-color: #3b82f6; background: #eff6ff; color: #1d4ed8; }
+  .filter-chevron { font-size: 9px; color: #9ca3af; }
+
+  /* ── SEARCH BAR ── */
+  .search-row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+  }
+
+  .search-input {
+    flex: 1;
+    border: none;
+    padding: 8px 12px;
+    font-size: 12px;
+    background: transparent;
+    color: #374151;
+    outline: none;
+  }
+
+  .btn-search {
+    background: #fff;
+    border: none;
+    border-left: 1px solid #d1d5db;
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #374151;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-search:hover { background: #f9fafb; }
+
+  .btn-clear-search {
+    background: none;
+    border: none;
+    border-left: 1px solid #e5e7eb;
+    padding: 8px 10px;
+    font-size: 13px;
+    color: #9ca3af;
+    cursor: pointer;
+  }
+  .btn-clear-search:hover { color: #374151; }
+
+  /* ── FILTER ACTIVE TAG ── */
+  .filter-active-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: #6b7280;
+  }
+  .filter-tag {
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 12px;
+    color: #374151;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .filter-tag-remove {
+    color: #9ca3af;
+    cursor: pointer;
+    font-size: 11px;
+  }
+  .filter-tag-remove:hover { color: #ef4444; }
+
+  /* ── BULK BANNER ── */
+  .bulk-banner {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    padding: 7px 12px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: #1d4ed8;
+  }
+  .bulk-banner.visible { display: flex; }
+  .bulk-banner-text { flex: 1; }
+  .bulk-banner-clear {
+    background: none;
+    border: none;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    white-space: nowrap;
+  }
+  .bulk-banner-clear:hover { text-decoration: underline; }
+
+  /* ── SHOWING ROW ── */
+  .showing-row { font-size: 12px; color: #6b7280; margin-bottom: 8px; }
+
+  /* ── TABLE ── */
+  .table-wrapper {
+    overflow-x: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #fff;
+    flex: 1;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: max-content;
+    min-width: 100%;
+    font-size: 12px;
+  }
+
+  thead {
+    background: #f8fafc;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  th {
+    padding: 8px 10px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: #374151;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 7px 10px;
+    color: #374151;
+    border-bottom: 1px solid #f1f5f9;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: #f8fafc; }
+
+  /* ── SPECIAL COLUMNS ── */
+  .col-check { width: 32px; padding: 7px 6px 7px 12px; }
+  .col-eye   { width: 32px; text-align: center; padding: 7px 4px; }
+
+  .eye-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 15px;
+    padding: 0;
+    color: #3b82f6;
+    line-height: 1;
+  }
+
+  /* invoice badge */
+  .inv-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .inv-badge-invoiced  { background: #fef9c3; color: #92400e; border: 1px solid #fde68a; }
+  .inv-badge-paid      { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+
+  /* status */
+  .status-retrieved  { color: #374151; }
+  .status-cancelled  { color: #6b7280; }
+
+  /* global true/false */
+  .global-true  { color: #dc2626; font-size: 11px; font-weight: 600; }
+  .global-false { color: #dc2626; font-size: 11px; font-weight: 600; }
+
+  /* linked ID */
+  .id-link { color: #2563eb; text-decoration: none; font-size: 12px; }
+  .id-link:hover { text-decoration: underline; }
+
+  /* ── UNMATCHED ROW ── */
+  .unmatched-id { color: #dc2626; font-weight: 500; }
+  tr.unmatched-row td { background: #fff; }
+  tr.unmatched-row:hover td { background: #fef2f2; }
+
+  /* ── DROPDOWN ── */
+  .dropdown-wrapper { position: relative; display: inline-block; }
+  .dropdown-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    z-index: 300;
+    min-width: 180px;
+    padding: 4px 0;
+  }
+  .dropdown-menu.open { display: block; }
+  .dropdown-item {
+    display: block;
+    width: 100%;
+    background: none;
+    border: none;
+    text-align: left;
+    padding: 8px 14px;
+    font-size: 13px;
+    color: #374151;
+    cursor: pointer;
+  }
+  .dropdown-item:hover { background: #f1f5f9; }
+  .dropdown-divider { border: none; border-top: 1px solid #f1f5f9; margin: 4px 0; }
+
+  /* ── OVERLAY ── */
+  .overlay-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,0.45);
+    z-index: 400;
+    align-items: center;
+    justify-content: center;
+  }
+  .overlay-backdrop.open { display: flex; }
+
+  .overlay-panel {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.22);
+    width: 520px;
+    max-width: calc(100vw - 48px);
+    padding: 28px 28px 24px;
+    position: relative;
+    animation: overlayIn 0.18s ease;
+  }
+  @keyframes overlayIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .overlay-title { font-size: 16px; font-weight: 700; color: #0f172a; margin-bottom: 6px; }
+  .overlay-subtitle { font-size: 12px; color: #64748b; margin-bottom: 20px; line-height: 1.5; }
+  .overlay-close {
+    position: absolute; top: 16px; right: 16px;
+    background: none; border: none; font-size: 18px;
+    color: #94a3b8; cursor: pointer; padding: 4px; border-radius: 4px; line-height: 1;
+  }
+  .overlay-close:hover { background: #f1f5f9; color: #374151; }
+
+  .instructions-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 20px;
+  }
+  .instructions-box p { font-size: 12px; color: #475569; margin-bottom: 8px; line-height: 1.5; }
+  .instructions-box p:last-child { margin-bottom: 0; }
+  .instructions-box code {
+    font-family: 'SF Mono','Fira Mono','Menlo',monospace;
+    font-size: 11px;
+    background: #e2e8f0;
+    border-radius: 3px;
+    padding: 1px 5px;
+    color: #1e293b;
+  }
+  .instructions-list {
+    margin: 0; padding-left: 16px;
+    font-size: 12px; color: #475569; line-height: 1.8;
+  }
+
+  .upload-zone {
+    border: 2px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 28px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    margin-bottom: 16px;
+  }
+  .upload-zone:hover, .upload-zone.dragover { border-color: #3b82f6; background: #eff6ff; }
+  .upload-zone.has-file  { border-color: #86efac; background: #f0fdf4; cursor: default; }
+  .upload-zone.has-error { border-color: #fca5a5; background: #fff5f5; }
+
+  .upload-icon { font-size: 26px; margin-bottom: 8px; }
+  .upload-label { font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 4px; }
+  .upload-sub   { font-size: 11px; color: #94a3b8; margin-bottom: 12px; }
+  .btn-select-file {
+    background: #fff; border: 1px solid #d1d5db; border-radius: 6px;
+    padding: 6px 14px; font-size: 12px; font-weight: 600; color: #374151; cursor: pointer;
+  }
+  .btn-select-file:hover { background: #f9fafb; border-color: #9ca3af; }
+
+  .file-selected-row { display: flex; align-items: center; gap: 10px; justify-content: center; }
+  .file-icon { font-size: 20px; }
+  .file-name { font-size: 13px; font-weight: 600; color: #15803d; }
+  .file-meta { font-size: 11px; color: #6b7280; }
+  .btn-remove-file {
+    background: none; border: none; color: #94a3b8; font-size: 16px;
+    cursor: pointer; padding: 0 2px; line-height: 1; border-radius: 4px;
+  }
+  .btn-remove-file:hover { color: #ef4444; }
+
+  .inline-error {
+    display: none;
+    background: #fef2f2; border: 1px solid #fca5a5;
+    border-radius: 6px; padding: 10px 14px; margin-bottom: 14px;
+    font-size: 12px; color: #b91c1c; line-height: 1.5;
+  }
+  .inline-error.visible { display: block; }
+
+  .row-count-confirm {
+    display: none;
+    background: #f0fdf4; border: 1px solid #86efac;
+    border-radius: 6px; padding: 12px 16px; margin-bottom: 18px;
+    font-size: 13px; color: #15803d; font-weight: 600;
+  }
+  .row-count-confirm.visible { display: block; }
+  .row-count-confirm span { font-weight: 700; font-size: 15px; }
+
+  .overlay-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+
+  .btn-primary {
+    background: #3b82f6; color: #fff; border: none;
+    padding: 7px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+  .btn-secondary {
+    background: #fff; color: #374151; border: 1px solid #d1d5db;
+    padding: 7px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .btn-secondary:hover { background: #f9fafb; }
+
+  /* ── UNMATCHED ALERT (inline, below banner) ── */
+  #unmatched-alert {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    border-radius: 6px;
+    padding: 7px 12px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: #92400e;
+  }
+  #unmatched-alert.visible { display: flex; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav id="sidebar">
+  <div id="sidebar-header">
+    <div id="sidebar-title">HubPay</div>
+    <span id="prototype-badge">Prototype</span>
+  </div>
+  <button class="nav-item">Invoices</button>
+  <button class="nav-item">Invoice Line Items</button>
+  <button class="nav-item active">Record Search</button>
+  <button class="nav-item">Upload History</button>
+  <button class="nav-item">Invoice Locks</button>
+  <div id="sidebar-spacer"></div>
+  <button id="nav-logout">↩ Logout</button>
+</nav>
+
+<!-- MAIN -->
+<div id="main">
+  <div class="page-inner">
+    <div class="page-title">Record Search</div>
+
+    <!-- TOOLBAR -->
+    <div class="toolbar">
+      <div class="dropdown-wrapper" id="actionsWrapper">
+        <button class="btn-toolbar" id="actionsBtn" onclick="toggleActions()">Actions <span class="filter-chevron">▾</span></button>
+        <div class="dropdown-menu" id="actionsMenu">
+          <button class="dropdown-item" onclick="openOverlay()">Bulk Search</button>
+          <div class="dropdown-divider"></div>
+          <button class="dropdown-item">Export Selected</button>
+        </div>
+      </div>
+      <button class="btn-toolbar btn-dark">Export <span style="font-size:9px;">▾</span></button>
+    </div>
+
+    <!-- FILTER CHIPS -->
+    <div class="filters-row">
+      <button class="filter-chip">Project <span class="filter-chevron">▾</span></button>
+      <button class="filter-chip">Provider Package ID <span class="filter-chevron">▾</span></button>
+      <button class="filter-chip">Record Request ID <span class="filter-chevron">▾</span></button>
+      <button class="filter-chip">Retrieval Target ID <span class="filter-chevron">▾</span></button>
+      <button class="filter-chip">Address <span class="filter-chevron">▾</span></button>
+      <button class="filter-chip">Facility Name <span class="filter-chevron">▾</span></button>
+      <button class="filter-chip">Provider Group TIN <span class="filter-chevron">▾</span></button>
+      <button class="filter-chip">Member First Name <span class="filter-chevron">▾</span></button>
+      <button class="filter-chip active">Member Last Name (1) <span class="filter-chevron">▾</span></button>
+    </div>
+
+    <!-- SEARCH BAR -->
+    <div class="search-row">
+      <input class="search-input" id="searchInput" placeholder="Search: Record Request ID, Retrieval Target ID, Facility Name, Address, Provider Group TIN" />
+      <button class="btn-search">Search</button>
+      <button class="btn-clear-search" onclick="document.getElementById('searchInput').value=''">✕</button>
+    </div>
+
+    <!-- FILTER ACTIVE TAG -->
+    <div class="filter-active-row">
+      <span>Filtered by:</span>
+      <span class="filter-tag">Member Last Name : member <span class="filter-tag-remove">✕</span></span>
+    </div>
+
+    <!-- UNMATCHED ALERT -->
+    <div id="unmatched-alert"></div>
+
+    <!-- SHOWING ROW -->
+    <div class="showing-row" id="showingRow"></div>
+
+    <!-- TABLE -->
+    <div class="table-wrapper">
+      <table id="resultsTable">
+        <thead>
+          <tr>
+            <th class="col-check"><input type="checkbox"></th>
+            <th class="col-eye"></th>
+            <th>Invoice</th>
+            <th>CC</th>
+            <th>Provider Package ID</th>
+            <th>Record Request ID</th>
+            <th>Retrieval Target ID</th>
+            <th>Member First Name</th>
+            <th>Member Last Name</th>
+            <th>DOB</th>
+            <th>RT Status</th>
+            <th>Status Reason</th>
+            <th>Amount Requested</th>
+            <th>Approved Fee</th>
+            <th>Amount Client Approved</th>
+            <th>Retrieval Method</th>
+            <th>Global</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </div>
+  </div><!-- /page-inner -->
+</div><!-- /main -->
+
+<!-- ═══════════════════ OVERLAY ═══════════════════ -->
+<div class="overlay-backdrop" id="overlayBackdrop" onclick="handleBackdropClick(event)">
+  <div class="overlay-panel">
+    <button class="overlay-close" onclick="cancelOverlay()">✕</button>
+    <div class="overlay-title">Bulk Search</div>
+    <div class="overlay-subtitle">Upload a CSV or XLSX file containing IDs to search across all records. Files must include a header row identifying the ID type.</div>
+
+    <div class="instructions-box">
+      <p><strong>Accepted formats:</strong> .csv, .xlsx &nbsp;·&nbsp; <strong>Max file size:</strong> 10 MB</p>
+      <p><strong>Supported header values</strong> (one per file):</p>
+      <ul class="instructions-list">
+        <li><code>invoice_id</code></li>
+        <li><code>provider_package_id</code></li>
+        <li><code>hih_grouping_id</code></li>
+        <li><code>record_request_id</code></li>
+        <li><code>retrieval_target_id</code></li>
+      </ul>
+      <p style="margin-top:8px;">Files without a recognized header, or with more than one ID-type column, will be rejected.</p>
+    </div>
+
+    <div class="upload-zone" id="uploadZone"
+         onclick="triggerFileSelect()"
+         ondragover="handleDragOver(event)"
+         ondragleave="handleDragLeave(event)"
+         ondrop="handleDrop(event)">
+      <div id="uploadDefault">
+        <div class="upload-icon">📂</div>
+        <div class="upload-label">Drag and drop your file here</div>
+        <div class="upload-sub">or</div>
+        <button class="btn-select-file" onclick="triggerFileSelect(); event.stopPropagation();">Select File</button>
+      </div>
+      <div id="uploadFileSelected" style="display:none;">
+        <div class="file-selected-row">
+          <span class="file-icon">✅</span>
+          <div>
+            <div class="file-name" id="selectedFileName"></div>
+            <div class="file-meta" id="selectedFileMeta"></div>
+          </div>
+          <button class="btn-remove-file" onclick="removeFile(event)">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <input type="file" id="fileInput" accept=".csv,.xlsx" style="display:none;" onchange="handleFileChange(event)">
+
+    <div class="inline-error" id="inlineError">
+      Unable to process file. Check that your file includes a supported header row and contains only one ID type per file.
+    </div>
+
+    <div class="row-count-confirm" id="rowCountConfirm">
+      <span id="rowCountNum"></span> IDs loaded. Run search?
+    </div>
+
+    <div class="overlay-footer">
+      <button class="btn-secondary" onclick="cancelOverlay()">Cancel</button>
+      <button class="btn-primary" id="runSearchBtn" disabled onclick="runBulkSearch()">Run Search</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+// ── DATA ─────────────────────────────────────────────────────────────────────
+const VALID_HEADERS = ['invoice_id','provider_package_id','hih_grouping_id','record_request_id','retrieval_target_id'];
+
+const HEADER_LABEL = {
+  invoice_id:          'Invoice',
+  provider_package_id: 'Provider Package ID',
+  hih_grouping_id:     'Provider Package ID',  // map to closest visible column
+  record_request_id:   'Record Request ID',
+  retrieval_target_id: 'Retrieval Target ID',
+};
+
+// Column index (0-based, counting from Invoice col = 2 after checkbox+eye)
+// cols: 0=check, 1=eye, 2=Invoice, 3=CC, 4=ProvPkgID, 5=RRID, 6=RTID, 7=MemberFN, 8=MemberLN, 9=DOB, 10=RTStatus, 11=StatusReason, 12=AmtReq, 13=ApprFee, 14=AmtClientAppr, 15=RetMethod, 16=Global
+const HEADER_COL_IDX = {
+  invoice_id:          2,
+  provider_package_id: 4,
+  hih_grouping_id:     4,
+  record_request_id:   5,
+  retrieval_target_id: 6,
+};
+
+const defaultRows = [
+  { inv:'',         ppid:'',             rrid:'SR-Y666YH6X', rtid:'ST-WA5XRBPE', fn:'MemberFName', ln:'MemberLName', dob:'1990-12-12', status:'RETRIEVED',  reason:'',                amtReq:'16.00', apprFee:'',      clientAppr:'',     method:'OFFSITE',    global:'False' },
+  { inv:'',         ppid:'',             rrid:'SR-DWWED5A6', rtid:'ST-GRJE6HFN', fn:'Nulltype',    ln:'Testmember',  dob:'1955-03-15', status:'RETRIEVED',  reason:'',                amtReq:'50.00', apprFee:'',      clientAppr:'',     method:'HIH_MAJOR',  global:'True'  },
+  { inv:'',         ppid:'',             rrid:'SR-3HH6V49D', rtid:'ST-Y4395AH6', fn:'Ctrltype',    ln:'Testmember',  dob:'1955-03-15', status:'RETRIEVED',  reason:'',                amtReq:'50.00', apprFee:'',      clientAppr:'',     method:'HIH_MAJOR',  global:'True'  },
+  { inv:'',         ppid:'',             rrid:'SR-DWWED5A6', rtid:'ST-LYSAB4XJ', fn:'Nulltype',    ln:'Testmember',  dob:'1955-03-15', status:'CANCELLED',  reason:'',                amtReq:'50.00', apprFee:'25.00', clientAppr:'',     method:'HIH_MAJOR',  global:'True'  },
+  { inv:'Invoiced', ppid:'',             rrid:'SR-039E0064', rtid:'ST-039E0064', fn:'Test',        ln:'Member100',   dob:'1980-01-01', status:'CANCELLED',  reason:'RESEARCH_NEEDED', amtReq:'25.00', apprFee:'0.00',  clientAppr:'',     method:'OFFSITE',    global:'False' },
+  { inv:'Invoiced', ppid:'',             rrid:'SR-039E0063', rtid:'ST-039E0063', fn:'Test',        ln:'Member99',    dob:'1980-01-01', status:'CANCELLED',  reason:'RESEARCH_NEEDED', amtReq:'25.00', apprFee:'0.00',  clientAppr:'',     method:'OFFSITE',    global:'False' },
+  { inv:'Invoiced', ppid:'HG-SEES1YQP-1',rrid:'SR-039E003D', rtid:'ST-039E003D', fn:'Test',        ln:'Member61',    dob:'1980-01-01', status:'RETRIEVED',  reason:'',                amtReq:'25.00', apprFee:'0.00',  clientAppr:'',     method:'OFFSITE',    global:'False' },
+  { inv:'Invoiced', ppid:'HG-SEES1YQP-1',rrid:'SR-039E003C', rtid:'ST-039E003C', fn:'Test',        ln:'Member60',    dob:'1980-01-01', status:'RETRIEVED',  reason:'',                amtReq:'25.00', apprFee:'0.00',  clientAppr:'',     method:'OFFSITE',    global:'False' },
+  { inv:'Invoiced', ppid:'HG-SEES1YQP-1',rrid:'SR-039E0060', rtid:'ST-039E0060', fn:'Test',        ln:'Member96',    dob:'1980-01-01', status:'RETRIEVED',  reason:'',                amtReq:'25.00', apprFee:'0.00',  clientAppr:'',     method:'OFFSITE',    global:'False' },
+  { inv:'',         ppid:'HG-SEES1YQP-1',rrid:'SR-039E005F', rtid:'ST-039E005F', fn:'Test',        ln:'Member95',    dob:'1980-01-01', status:'RETRIEVED',  reason:'',                amtReq:'25.00', apprFee:'0.00',  clientAppr:'',     method:'OFFSITE',    global:'False' },
+];
+
+// Match pool keyed by header type → id → row
+const MATCHED_POOL = {
+  record_request_id: {
+    'SR-Y666YH6X': defaultRows[0],
+    'SR-DWWED5A6': defaultRows[1],
+    'SR-3HH6V49D': defaultRows[2],
+    'SR-039E0064': defaultRows[4],
+    'SR-039E0063': defaultRows[5],
+    'SR-039E003D': defaultRows[6],
+  },
+  retrieval_target_id: {
+    'ST-WA5XRBPE': defaultRows[0],
+    'ST-GRJE6HFN': defaultRows[1],
+    'ST-Y4395AH6': defaultRows[2],
+    'ST-LYSAB4XJ': defaultRows[3],
+    'ST-039E0064': defaultRows[4],
+    'ST-039E003D': defaultRows[6],
+  },
+  provider_package_id: {
+    'HG-SEES1YQP-1': defaultRows[6],
+  },
+  invoice_id: {
+    'INV-20945': defaultRows[4],
+    'INV-20946': defaultRows[5],
+    'INV-20947': defaultRows[6],
+  },
+  hih_grouping_id: {
+    'HIH-001': defaultRows[1],
+    'HIH-002': defaultRows[2],
+  },
+};
+
+let parsedFile = null;
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderTable(rows, searchHeader) {
+  const tbody = document.getElementById('resultsBody');
+  tbody.innerHTML = '';
+
+  const totalCols = 17; // including check + eye cols
+
+  rows.forEach(row => {
+    const tr = document.createElement('tr');
+
+    if (row._unmatched) {
+      tr.classList.add('unmatched-row');
+      const unmatchedColIdx = HEADER_COL_IDX[searchHeader] ?? 5;
+      for (let c = 0; c < totalCols; c++) {
+        const td = document.createElement('td');
+        if (c === 0) {
+          td.className = 'col-check';
+          td.innerHTML = '<input type="checkbox">';
+        } else if (c === 1) {
+          td.className = 'col-eye';
+          // no eye icon for unmatched
+        } else if (c === unmatchedColIdx) {
+          td.innerHTML = `<span class="unmatched-id">${row._id}</span>`;
+        }
+        // all other cols blank
+        tr.appendChild(td);
+      }
+    } else {
+      tr.innerHTML = `
+        <td class="col-check"><input type="checkbox"></td>
+        <td class="col-eye"><button class="eye-btn" title="View record">👁</button></td>
+        <td>${row.inv ? `<span class="inv-badge inv-badge-invoiced">${row.inv}</span>` : ''}</td>
+        <td></td>
+        <td>${row.ppid ? `<a class="id-link" href="#">${row.ppid}</a>` : ''}</td>
+        <td><a class="id-link" href="#">${row.rrid}</a></td>
+        <td><a class="id-link" href="#">${row.rtid}</a></td>
+        <td>${row.fn}</td>
+        <td>${row.ln}</td>
+        <td>${row.dob}</td>
+        <td class="${row.status === 'RETRIEVED' ? 'status-retrieved' : 'status-cancelled'}">${row.status}</td>
+        <td>${row.reason}</td>
+        <td>${row.amtReq}</td>
+        <td>${row.apprFee}</td>
+        <td>${row.clientAppr}</td>
+        <td>${row.method}</td>
+        <td class="${row.global === 'True' ? 'global-true' : 'global-false'}">${row.global}</td>
+      `;
+    }
+    tbody.appendChild(tr);
+  });
+
+  const total = rows.length;
+  document.getElementById('showingRow').innerHTML =
+    `Showing 1 to <strong>${total}</strong> of <strong>${total}</strong> items`;
+}
+
+renderTable(defaultRows, null);
+
+// ── ACTIONS DROPDOWN ──────────────────────────────────────────────────────────
+function toggleActions() {
+  document.getElementById('actionsMenu').classList.toggle('open');
+}
+document.addEventListener('click', e => {
+  const w = document.getElementById('actionsWrapper');
+  if (!w.contains(e.target)) document.getElementById('actionsMenu').classList.remove('open');
+});
+
+// ── OVERLAY ───────────────────────────────────────────────────────────────────
+function openOverlay() {
+  document.getElementById('actionsMenu').classList.remove('open');
+  resetOverlay();
+  document.getElementById('overlayBackdrop').classList.add('open');
+}
+
+function cancelOverlay() {
+  document.getElementById('overlayBackdrop').classList.remove('open');
+  resetOverlay();
+}
+
+function handleBackdropClick(e) {
+  if (e.target === document.getElementById('overlayBackdrop')) cancelOverlay();
+}
+
+function resetOverlay() {
+  parsedFile = null;
+  document.getElementById('fileInput').value = '';
+  const zone = document.getElementById('uploadZone');
+  zone.classList.remove('has-file','has-error','dragover');
+  document.getElementById('uploadDefault').style.display = '';
+  document.getElementById('uploadFileSelected').style.display = 'none';
+  document.getElementById('inlineError').classList.remove('visible');
+  document.getElementById('rowCountConfirm').classList.remove('visible');
+  document.getElementById('runSearchBtn').disabled = true;
+}
+
+// ── FILE HANDLING ─────────────────────────────────────────────────────────────
+function triggerFileSelect() { document.getElementById('fileInput').click(); }
+
+function handleFileChange(e) {
+  const file = e.target.files[0];
+  if (file) processFile(file);
+}
+
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('uploadZone').classList.add('dragover');
+}
+function handleDragLeave() {
+  document.getElementById('uploadZone').classList.remove('dragover');
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('uploadZone').classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file);
+}
+function removeFile(e) { e.stopPropagation(); resetOverlay(); }
+
+function processFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+
+  // Reset state
+  document.getElementById('inlineError').classList.remove('visible');
+  document.getElementById('rowCountConfirm').classList.remove('visible');
+  document.getElementById('runSearchBtn').disabled = true;
+  const zone = document.getElementById('uploadZone');
+  zone.classList.remove('has-file','has-error');
+  document.getElementById('uploadDefault').style.display = '';
+  document.getElementById('uploadFileSelected').style.display = 'none';
+
+  if (!['csv','xlsx'].includes(ext)) { showFileError(); return; }
+  if (file.size > 10 * 1024 * 1024)  { showFileError(); return; }
+
+  if (ext === 'csv') {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const result = parseCSV(ev.target.result);
+      if (result.error) {
+        showFileError();
+      } else {
+        parsedFile = result;
+        showFileSelected(file);   // only show after valid parse
+        showRowCount(result.ids.length);
+      }
+    };
+    reader.onerror = () => showFileError();
+    reader.readAsText(file);
+  } else {
+    // XLSX: simulate — show as selected after a brief "reading" moment
+    setTimeout(() => {
+      parsedFile = {
+        header: 'retrieval_target_id',
+        ids: ['ST-WA5XRBPE','ST-GRJE6HFN','ST-Y4395AH6','ST-LYSAB4XJ',
+              'ST-039E0064','ST-039E003D','ST-FAKE001','ST-FAKE002',
+              'ST-FAKE003','ST-FAKE004','ST-FAKE005','ST-FAKE006',
+              'ST-FAKE007','ST-FAKE008'],
+      };
+      showFileSelected(file);
+      showRowCount(parsedFile.ids.length);
+    }, 300);
+  }
+}
+
+function parseCSV(text) {
+  // Strip UTF-8 BOM if present
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  // Detect delimiter: prefer comma, fall back to tab or semicolon
+  const firstLine = text.split(/\r?\n/)[0];
+  let delim = ',';
+  if (!firstLine.includes(',') && firstLine.includes('\t'))  delim = '\t';
+  if (!firstLine.includes(',') && firstLine.includes(';'))   delim = ';';
+
+  const lines = text.trim().split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) return { error: 'too-few-lines' };
+
+  // Strip surrounding quotes from each header cell, then normalize
+  const headers = lines[0].split(delim).map(h =>
+    h.trim().replace(/^["']|["']$/g,'').toLowerCase().replace(/[^a-z_]/g,'')
+  );
+  const validFound = headers.filter(h => VALID_HEADERS.includes(h));
+  if (validFound.length === 0) return { error: 'no-valid-header' };
+  if (validFound.length > 1)   return { error: 'multiple-id-columns' };
+  const header = validFound[0];
+  const colIdx = headers.indexOf(header);
+  const ids = [];
+  for (let i = 1; i < lines.length; i++) {
+    const val = lines[i].split(delim)[colIdx]?.trim().replace(/^["']|["']$/g,'');
+    if (val) ids.push(val);
+  }
+  if (ids.length === 0) return { error: 'no-data' };
+  return { header, ids };
+}
+
+function showFileSelected(file) {
+  document.getElementById('uploadZone').classList.remove('has-error');
+  document.getElementById('uploadZone').classList.add('has-file');
+  document.getElementById('uploadDefault').style.display = 'none';
+  document.getElementById('uploadFileSelected').style.display = '';
+  document.getElementById('selectedFileName').textContent = file.name;
+  document.getElementById('selectedFileMeta').textContent = (file.size/1024).toFixed(1) + ' KB';
+}
+
+function showFileError() {
+  const zone = document.getElementById('uploadZone');
+  zone.classList.remove('has-file');
+  zone.classList.add('has-error');
+  document.getElementById('uploadDefault').style.display = '';
+  document.getElementById('uploadFileSelected').style.display = 'none';
+  document.getElementById('inlineError').classList.add('visible');
+  document.getElementById('runSearchBtn').disabled = true;
+  parsedFile = null;
+}
+
+function showRowCount(count) {
+  document.getElementById('rowCountNum').textContent = count.toLocaleString();
+  document.getElementById('rowCountConfirm').classList.add('visible');
+  document.getElementById('inlineError').classList.remove('visible');
+  document.getElementById('runSearchBtn').disabled = false;
+}
+
+// ── RUN SEARCH ────────────────────────────────────────────────────────────────
+function runBulkSearch() {
+  if (!parsedFile) return;
+  const { header, ids } = parsedFile;
+  const pool = MATCHED_POOL[header] || {};
+
+  const matchedRows  = [];
+  const unmatchedIds = [];
+  const seen = new Set();
+
+  ids.forEach(id => {
+    if (pool[id] && !seen.has(id)) {
+      matchedRows.push(pool[id]);
+      seen.add(id);
+    } else if (!pool[id]) {
+      unmatchedIds.push(id);
+    }
+  });
+
+  const finalRows = [
+    ...matchedRows,
+    ...unmatchedIds.map(id => ({ _unmatched: true, _id: id })),
+  ];
+
+  cancelOverlay();
+
+  try {
+    renderTable(finalRows, header);
+  } catch(e) {
+    console.error('renderTable error:', e);
+  }
+
+  // Unmatched count alert
+  const unmatchedAlert = document.getElementById('unmatched-alert');
+  if (unmatchedIds.length > 0) {
+    unmatchedAlert.setAttribute('style', 'display:flex !important');
+    unmatchedAlert.textContent = `⚠ ${unmatchedIds.length} ID${unmatchedIds.length !== 1 ? 's' : ''} did not match any records and are shown in red.`;
+  } else {
+    unmatchedAlert.removeAttribute('style');
+    unmatchedAlert.textContent = '';
+  }
+}
+
+function clearBulkResults() {
+  document.getElementById('unmatched-alert').removeAttribute('style');
+  document.getElementById('unmatched-alert').textContent = '';
+  renderTable(defaultRows, null);
+}
+</script>
+
+<!-- PASSWORD GATE -->
+<div id="pw-gate" style="position:fixed;inset:0;z-index:9999;background:#1a2535;display:flex;align-items:center;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <div style="background:#fff;border-radius:12px;padding:32px;width:280px;box-shadow:0 10px 40px rgba(0,0,0,0.3);text-align:center;">
+    <div style="font-size:18px;font-weight:700;color:#1e293b;margin-bottom:4px;">HubPay Prototype</div>
+    <div style="font-size:12px;color:#64748b;margin-bottom:16px;">Enter password to continue</div>
+    <input type="password" id="pw-input" placeholder="Password" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;margin-bottom:10px;box-sizing:border-box;">
+    <button id="pw-submit" style="width:100%;padding:10px;border:none;border-radius:6px;background:#1a2535;color:#fff;font-size:14px;font-weight:600;cursor:pointer;">Enter</button>
+    <div id="pw-error" style="color:#dc2626;font-size:12px;margin-top:8px;display:none;">Incorrect password</div>
+  </div>
+</div>
+<script>
+(function () {
+  var PASSWORD = "mango";
+  var gate = document.getElementById("pw-gate");
+  var input = document.getElementById("pw-input");
+  var error = document.getElementById("pw-error");
+
+  function tryUnlock() {
+    if (input.value === PASSWORD) {
+      gate.style.display = "none";
+    } else {
+      error.style.display = "block";
+    }
+  }
+
+  document.getElementById("pw-submit").addEventListener("click", tryUnlock);
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") tryUnlock();
+  });
+  input.focus();
+})();
+</script>
+</body>
+</html>
