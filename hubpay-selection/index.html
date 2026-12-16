@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HubPay — Table Selection and Export Prototype</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f8fafc;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    font-size: 13px;
+    color: #1e293b;
+  }
+
+  /* ── SIDEBAR ── */
+  #sidebar { width: 190px; min-width: 190px; background: #1a2535; display: flex; flex-direction: column; height: 100vh; flex-shrink: 0; }
+  #sidebar-header { padding: 18px 16px 10px; }
+  #sidebar-title { color: #fff; font-size: 17px; font-weight: 700; letter-spacing: 0.3px; }
+  #prototype-badge { display: inline-block; margin-top: 5px; background: #f59e0b; color: #fff; font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: 999px; letter-spacing: 0.5px; text-transform: uppercase; }
+  .nav-item { display: block; width: 100%; background: none; border: none; border-left: 3px solid transparent; color: #94a3b8; font-size: 13px; text-align: left; padding: 9px 16px; cursor: pointer; }
+  .nav-item:hover { background: #243044; color: #e2e8f0; }
+  .nav-item.active { background: #243044; color: #fff; border-left-color: #3b82f6; font-weight: 600; }
+
+  /* ── MAIN ── */
+  #main { flex: 1; overflow-y: auto; min-width: 0; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-inner { padding: 24px 28px 60px; max-width: 1400px; }
+  .page-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  .page-sub { color: #64748b; margin-bottom: 14px; }
+
+  .rules { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 14px; margin-bottom: 18px; color: #1e3a8a; }
+  .rules summary { cursor: pointer; font-weight: 600; }
+  .rules ul { margin: 8px 0 2px 18px; line-height: 1.6; }
+
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 24px; }
+  .card-head { padding: 12px 16px; border-bottom: 1px solid #e2e8f0; font-weight: 700; font-size: 14px; }
+  .shell-summary { display: flex; gap: 32px; padding: 14px 16px; flex-wrap: wrap; }
+  .shell-summary div span { display: block; color: #64748b; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+  .shell-summary div b { font-size: 14px; }
+
+  /* ── TOOLBAR (nested tables) ── */
+  .toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; flex-wrap: wrap; }
+  .toolbar input[type=text], .toolbar select, .pager select, .pager input {
+    height: 30px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 8px; font-size: 13px; background: #fff; color: #1e293b;
+  }
+  .toolbar input[type=text] { width: 220px; }
+  .toolbar .spacer { flex: 1; }
+  .sel-count { font-weight: 600; color: #334155; min-height: 18px; }
+  .sel-count.has { color: #1d4ed8; }
+  .sel-count .hint { font-weight: 400; color: #64748b; }
+  .btn { height: 30px; padding: 0 14px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; color: #1e293b; }
+  .btn:hover { background: #f1f5f9; }
+
+  /* ── TABLE ── */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 12px; border-top: 1px solid #e2e8f0; white-space: nowrap; }
+  th { background: #f8fafc; font-size: 12px; color: #475569; font-weight: 700; position: relative; }
+  td.num, th.num { text-align: right; }
+  tbody tr:hover { background: #f8fafc; }
+  tbody tr.selected { background: #eff6ff; }
+  tbody tr.selected:hover { background: #e0ecff; }
+  .col-cb { width: 64px; }
+  td input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; accent-color: #2563eb; }
+  .empty { padding: 28px; text-align: center; color: #64748b; }
+
+  /* header checkbox + menu */
+  .hdr-cb { display: inline-flex; align-items: center; gap: 4px; background: none; border: 1px solid transparent; border-radius: 6px; padding: 2px 4px 2px 2px; cursor: pointer; }
+  .hdr-cb:hover { background: #e2e8f0; }
+  .hdr-cb:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+  .hdr-cb .box { width: 15px; height: 15px; border: 1.5px solid #64748b; border-radius: 3px; background: #fff; position: relative; }
+  .hdr-cb[aria-checked=true] .box, .hdr-cb[aria-checked=mixed] .box { background: #2563eb; border-color: #2563eb; }
+  .hdr-cb[aria-checked=true] .box::after { content: ''; position: absolute; left: 4px; top: 0px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .hdr-cb[aria-checked=mixed] .box::after { content: ''; position: absolute; left: 2px; top: 5.5px; width: 8px; height: 2px; background: #fff; }
+  .hdr-cb .caret { font-size: 9px; color: #64748b; }
+  .menu { position: absolute; top: 100%; left: 8px; z-index: 20; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,.16); min-width: 230px; padding: 4px; display: none; font-weight: 400; }
+  .menu.open { display: block; }
+  .menu button { display: flex; justify-content: space-between; gap: 18px; width: 100%; background: none; border: none; text-align: left; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; color: #1e293b; }
+  .menu button:hover, .menu button:focus-visible { background: #eff6ff; outline: none; }
+  .menu button .n { color: #64748b; }
+  .menu-sep { height: 1px; background: #e2e8f0; margin: 4px 2px; }
+  .menu button:disabled { color: #94a3b8; cursor: default; background: none; }
+
+  .dd { position: relative; display: inline-block; }
+  .dd-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,.16); min-width: 150px; padding: 4px; display: none; }
+  .dd-menu.right { left: auto; right: 0; }
+  .dd-menu.open { display: block; }
+  .dd-menu > button { display: block; width: 100%; background: none; border: none; text-align: left; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; color: #1e293b; }
+  .dd-menu > button:hover, .dd-menu > button:focus-visible { background: #eff6ff; outline: none; }
+
+  /* badges */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .b-New { background: #e0f2fe; color: #075985; }
+  .b-Pending { background: #fef3c7; color: #92400e; }
+  .b-Sent { background: #ede9fe; color: #5b21b6; }
+  .b-Paid { background: #dcfce7; color: #166534; }
+  .b-Denied { background: #fee2e2; color: #991b1b; }
+  .b-Open { background: #e0f2fe; color: #075985; }
+  .b-Complete { background: #dcfce7; color: #166534; }
+  .b-CNA { background: #f1f5f9; color: #475569; }
+
+  /* pager (nested tables) */
+  .pager { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid #e2e8f0; flex-wrap: wrap; }
+  .pager .spacer { flex: 1; }
+  .pager button { height: 28px; min-width: 28px; padding: 0 10px; border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .pager button:disabled { opacity: .4; cursor: default; }
+  .pager input { width: 54px; }
+
+  /* toast */
+  #toast { position: fixed; bottom: 22px; right: 22px; background: #0f172a; color: #fff; padding: 12px 16px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.25); max-width: 380px; display: none; line-height: 1.45; z-index: 50; }
+  #toast.show { display: block; }
+  #toast b { color: #93c5fd; }
+
+  /* ═════════ ILI PAGE — matches the current HubPay Invoice Line Items page ═════════ */
+  .ili { background: #fff; border: 1px solid #dee2e6; border-radius: 6px; margin-bottom: 24px; color: #212529; font-size: 13px; }
+  .ili-title { padding: 16px 18px; font-size: 15px; border-bottom: 1px solid #dee2e6; }
+  .ili-body { padding: 14px 18px 16px; border-bottom: 1px solid #dee2e6; }
+  .ili-btns { display: flex; gap: 8px; margin-bottom: 14px; }
+  .ili-btn { height: 36px; padding: 0 14px; border: none; border-radius: 4px; background: #f1f3f5; color: #212529; font-size: 13px; cursor: pointer; }
+  .ili-btn:hover { background: #e4e7ea; }
+  .ili-btn.dark { background: #6c757d; color: #fff; }
+  .ili-btn.dark:hover { background: #5c636a; }
+  .ili-btn .chev, .ili-chip .chev { font-size: 8px; margin-left: 4px; position: relative; top: -1px; }
+  .ili-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .ili-chip { height: 36px; padding: 0 14px; border: none; border-radius: 4px; background: #f1f3f5; color: #212529; font-size: 13px; cursor: pointer; }
+  .ili-chip:hover { background: #e4e7ea; }
+  .ili-chip.active { background: #dbe7ff; color: #1e429f; }
+  .chip-pop { padding: 10px; min-width: 230px; }
+  .chip-pop label { display: flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 13px; cursor: pointer; }
+  .chip-pop input[type=text] { width: 100%; height: 30px; border: 1px solid #ced4da; border-radius: 4px; padding: 0 8px; font-size: 13px; }
+  .chip-pop .note { font-size: 11px; color: #6c757d; margin-top: 6px; }
+  .chip-pop .link { background: none; border: none; color: #0d6efd; font-size: 12px; cursor: pointer; margin-top: 8px; padding: 0; }
+  .ili-search { display: flex; width: 720px; max-width: 100%; height: 37px; border: 1px solid #ced4da; border-radius: 4px; overflow: hidden; }
+  .ili-search.active { border-color: #28a745; }
+  .ili-search .q-ico { width: 46px; display: flex; align-items: center; justify-content: center; border-right: 1px solid #ced4da; background: #fff; }
+  .ili-search.active .q-ico { border-right-color: #28a745; }
+  .q-ico span { width: 14px; height: 14px; border-radius: 50%; background: #0d6efd; color: #fff; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .ili-search input { flex: 1; border: none; padding: 0 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; outline: none; min-width: 0; }
+  .ili-search .go { border: none; background: #0d6efd; color: #fff; padding: 0 18px; font-size: 13px; cursor: pointer; }
+  .ili-search .x { border: none; border-left: 1px solid #ced4da; background: #fff; width: 46px; font-size: 18px; cursor: pointer; color: #212529; }
+  .ili-search.active .x { border-left-color: #28a745; }
+  .ili-hint { color: #28a745; font-size: 11px; font-style: italic; margin-top: 4px; min-height: 14px; }
+  .ili-meta { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px 10px; flex-wrap: wrap; gap: 10px; }
+  .ili-meta .left { color: #6c757d; font-size: 13px; }
+  .ili-meta .sel-count { display: inline; margin-left: 10px; font-size: 13px; }
+  .ili-meta .sel-count .hint { color: #6c757d; }
+  .ili-pager { display: flex; align-items: center; gap: 8px; color: #6c757d; }
+  .ili-pager button.pg { border: none; background: none; color: #6c757d; font-size: 13px; cursor: pointer; padding: 6px 8px; }
+  .ili-pager button.pg:disabled { opacity: .45; cursor: default; }
+  .ili-pager button.num { border: none; background: #f1f3f5; color: #212529; min-width: 30px; height: 30px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+  .ili-pager button.num.cur { background: #0d6efd; color: #fff; }
+  .ili-pager select { border: none; background: #f1f3f5; border-radius: 4px; height: 30px; padding: 0 8px; font-size: 12px; font-weight: 600; color: #212529; }
+  .ili .tbl-wrap { padding: 0 0 8px; }
+  .ili table { font-size: 12.5px; }
+  .ili th { background: #fff; color: #6c757d; font-weight: 400; padding: 8px 10px; border-top: none; border-bottom: 1px solid #dee2e6; font-size: 12px; }
+  .ili td { padding: 6px 10px; border-top: none; }
+  .ili tbody tr:nth-child(even) { background: #f1f1f1; }
+  .ili tbody tr:hover { background: #e9ecef; }
+  .ili tbody tr.selected, .ili tbody tr.selected:hover { background: #e3edff; }
+  .ili .col-cb { width: 40px; padding-left: 14px; padding-right: 4px; }
+  .ili .col-icons { width: 60px; }
+  .ili td input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 18px; height: 18px; border: 1px solid #ced4da; border-radius: 4px; background: #fff; cursor: pointer; position: relative; vertical-align: middle; }
+  .ili td input[type=checkbox]:checked { background: #0d6efd; border-color: #0d6efd; }
+  .ili td input[type=checkbox]:checked::after { content: ''; position: absolute; left: 5px; top: 1px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .ili .hdr-cb { padding: 0 2px 0 0; }
+  .ili .hdr-cb .box { width: 18px; height: 18px; border: 1px solid #ced4da; border-radius: 4px; }
+  .ili .hdr-cb[aria-checked=true] .box, .ili .hdr-cb[aria-checked=mixed] .box { background: #0d6efd; border-color: #0d6efd; }
+  .ili .hdr-cb[aria-checked=true] .box::after { left: 5px; top: 1px; width: 5px; height: 10px; }
+  .ili .hdr-cb[aria-checked=mixed] .box::after { left: 3px; top: 7.5px; width: 10px; }
+  .ili .menu { left: 4px; }
+  .ico { display: inline-block; width: 15px; height: 15px; vertical-align: middle; margin-right: 8px; color: #0d6efd; cursor: pointer; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 4px; font-size: 11.5px; font-weight: 600; }
+  .p-true { background: #d4edda; color: #1e7b34; }
+  .p-false { background: #f8d7da; color: #b02a37; }
+  .p-cc { background: #e7f0ff; color: #2b59c3; }
+  .ili .empty { padding: 28px; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div id="sidebar-header">
+    <div id="sidebar-title">HubPay</div>
+    <span id="prototype-badge">Prototype</span>
+  </div>
+  <button class="nav-item active" data-page="page-lines">Invoice Line Items</button>
+  <button class="nav-item" data-page="page-shell">Invoice (Nested Tables)</button>
+</div>
+
+<div id="main">
+
+  <div id="page-lines" class="page active">
+    <div class="page-inner">
+      <details class="rules" open>
+        <summary>How selection works in this prototype</summary>
+        <ul>
+          <li>Check individual rows. Selections stay when you change pages.</li>
+          <li>Click the checkbox in the header to open a menu: <b>Select current page</b>, <b>Select all</b>, or <b>Clear selection</b>. The menu closes after you choose, or when you click the header checkbox again.</li>
+          <li>Select all covers only the rows that match the current filters and search. Changing a filter or running a search clears every selection and returns to page 1.</li>
+          <li>Export works like the worklists: click Export, then choose CSV or JSON. It sends only the selected rows. With nothing selected, it sends every row that matches the current filters.</li>
+          <li>Filter chips work: try Approval Status, Paid Via, or Payee Name. The search bar runs when you click Search or press Enter.</li>
+        </ul>
+      </details>
+      <div id="mount-lines"></div>
+    </div>
+  </div>
+
+  <div id="page-shell" class="page">
+    <div class="page-inner">
+      <div class="page-title">Invoice INV-20418</div>
+      <div class="page-sub">The invoice shell holds two tables. Each one keeps its own selection.</div>
+      <div class="card">
+        <div class="shell-summary">
+          <div><span>Vendor</span><b>Mercy Regional Health</b></div>
+          <div><span>Invoice Amount</span><b>$18,640.00</b></div>
+          <div><span>Payment Method</span><b>Check</b></div>
+          <div><span>Status</span><b>Pending</b></div>
+        </div>
+      </div>
+      <div class="card" id="mount-shell-lines"></div>
+      <div class="card" id="mount-shell-search"></div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ───────────────────────── DATA ───────────────────────── */
+let seed = 7;
+function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+function pick(a) { return a[Math.floor(rnd() * a.length)]; }
+function pad(n, w) { return String(n).padStart(w, '0'); }
+function digits(n) { let s = ''; for (let i = 0; i < n; i++) s += Math.floor(rnd() * 10); return s; }
+const fix2 = v => (Math.round(v * 100) / 100).toFixed(2);
+
+const VENDORS = ['Mercy Regional Health', 'Lakeside Medical Group', 'Summit Copy Services', 'Healthmark', 'Riverbend Clinic', 'Ciox Records', 'Northgate Hospital', 'Valley Pediatrics'];
+const LINE_STATUSES = ['New', 'Pending', 'Sent for Payment', 'Paid', 'Denied'];
+const PROJECTS = [['Centene ACA', 25], ['Cigna HCSC', 40], ['Optum MCAID', 35], ['Highmark MRA', 25]];
+const REC_STATUSES = ['Open', 'Pending', 'Complete', 'CNA'];
+
+// ILI page data (fields match the current page's columns)
+const PAYEES = ['HEALTHMARK GROUP LLC', 'MERCY REGIONAL HEALTH', 'LAKESIDE MEDICAL GROUP', 'SUMMIT COPY SERVICES LLC', 'RIVERBEND CLINIC', 'CIOX RECORDS', 'NORTHGATE HOSPITAL', 'VALLEY PEDIATRICS'];
+const FEE_DETAILS = ['Client approved: Postpay Only | Prov CNA $10', 'No fee schedule for this project', 'Client approved: Prepay Only | HEALTHMARK $21pp', 'Prov Pre+Postpay $1pp | HIH Pre+Postpay $25, CNA $...', 'Client approved: Prepay Only | HEALTHMARK $50'];
+const RT_STATUS = ['Open', 'Pending', 'Complete', 'CNA'];
+const RT_REASON = ['Awaiting provider', 'Chart received', 'Payment terms', 'Missing W9'];
+const APPROVAL = ['Approved', 'Needs Review', 'Denied'];
+const APPROVAL_REASON = ['Within client-approved fee', 'Above approved fee', 'No fee schedule', 'Invoice before chart'];
+const PAID_VIA = ['ACH', 'Check', 'Credit Card'];
+
+function makeILI(count) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const hm = rnd() < 0.25;
+    const payee = hm ? 'HEALTHMARK GROUP LLC' : pick(PAYEES);
+    out.push({
+      id: 'LI-' + pad(100001 + i, 6),
+      cc: rnd() < 0.15 ? 'CC' : '',
+      billable: rnd() < 0.7 ? 'True' : 'False',
+      invoice: rnd() < 0.2 ? 'INV-' + (20000 + Math.floor(rnd() * 900)) : '',
+      vendorInvoice: hm ? 'Test PPT Healthmark Invoice' : '30108610032006' + digits(6),
+      subInvoice: rnd() < 0.1 ? 'SUB-' + digits(3) : '',
+      payee: payee,
+      tin: rnd() < 0.15 ? '' : digits(9),
+      requested: fix2(rnd() * 60 + 0.01),
+      approvedFee: fix2(rnd() * 900 + 1),
+      feeDetails: pick(FEE_DETAILS),
+      clientApproved: rnd() < 0.4 ? fix2(rnd() * 60 + 1) : '',
+      ppid: 'PP-' + pad(Math.floor(rnd() * 90000) + 10000, 5),
+      rr: 'SR-' + digits(6),
+      coupa: 'CP-' + digits(7),
+      rtStatus: pick(RT_STATUS),
+      rtReason: pick(RT_REASON),
+      approval: pick(APPROVAL),
+      approvalReason: pick(APPROVAL_REASON),
+      paidVia: pick(PAID_VIA)
+    });
+  }
+  return out;
+}
+
+function makeLines(count, idStart, invoiceFixed) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    out.push({
+      id: 'LI-' + pad(idStart + i, 6),
+      invoice: invoiceFixed,
+      vendor: 'Mercy Regional Health',
+      rr: 'SR-' + pad(Math.floor(rnd() * 900000) + 100000, 6),
+      amount: Math.round((rnd() * 380 + 12) * 100) / 100,
+      status: pick(LINE_STATUSES)
+    });
+  }
+  return out;
+}
+
+function makeRecords() {
+  const out = []; let n = 0;
+  const providers = ['Mercy Regional Health', 'Lakeside Medical Group', 'Riverbend Clinic', 'Northgate Hospital', 'Valley Pediatrics'];
+  PROJECTS.forEach(([project, count]) => {
+    for (let i = 0; i < count; i++) {
+      n++;
+      out.push({
+        id: 'SR-' + pad(500000 + n, 6),
+        member: 'Member ' + pad(Math.floor(rnd() * 90000) + 10000, 5),
+        provider: pick(providers),
+        dos: '2025-' + pad(Math.floor(rnd() * 12) + 1, 2) + '-' + pad(Math.floor(rnd() * 27) + 1, 2),
+        project: project,
+        status: pick(REC_STATUSES)
+      });
+    }
+  });
+  return out;
+}
+
+const DATA_ILI = makeILI(274);
+const DATA_SHELL_LINES = makeLines(48, 300001, 'INV-20418');
+const DATA_RECORDS = makeRecords();
+
+/* ───────────────────────── HELPERS ───────────────────────── */
+const money = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = n => n.toLocaleString('en-US');
+function badge(status) {
+  const cls = status === 'Sent for Payment' ? 'Sent' : status;
+  return '<span class="badge b-' + cls + '">' + status + '</span>';
+}
+const pillBill = v => v ? '<span class="pill p-' + v.toLowerCase() + '">' + v + '</span>' : '';
+const pillCC = v => v ? '<span class="pill p-cc">' + v + '</span>' : '';
+let toastTimer;
+function toast(html) {
+  const t = document.getElementById('toast');
+  t.innerHTML = html; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 5000);
+}
+function csvCell(v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+const ICONS =
+  '<svg class="ico" viewBox="0 0 16 16" fill="currentColor"><path d="M8 3C4.5 3 2 6 1 8c1 2 3.5 5 7 5s6-3 7-5c-1-2-3.5-5-7-5zm0 8a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm0-1.6a1.4 1.4 0 1 0 0-2.8 1.4 1.4 0 0 0 0 2.8z"/></svg>' +
+  '<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M12 9v3.5a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1H7M11 2.5l2.5 2.5L8 10.5H5.5V8z"/></svg>';
+
+/* ───────────────────────── SELECTABLE TABLE ─────────────────────────
+   One component, three uses (ILI page variant + two nested tables).
+   - selected: Set of row ids. Persists across pages.
+   - Filters/search narrow `view`. Any filter or search change clears the selection and returns to page 1.
+   - No selection  => Export sends all of `view`.
+   - Any selection => Export sends only selected rows.
+*/
+function SelectableTable(cfg) {
+  const root = document.getElementById(cfg.mount);
+  const ili = !!cfg.ili;
+  const st = { page: 1, size: cfg.size || 10, q: '', filter: '', chips: {}, selected: new Set() };
+
+  const headerCb =
+    '<button type="button" class="hdr-cb" role="checkbox" aria-checked="false" aria-haspopup="menu" aria-expanded="false" aria-label="Selection options" data-hdr>' +
+      '<span class="box"></span><span class="caret">&#9660;</span></button>' +
+    '<div class="menu" role="menu" data-menu>' +
+      '<button role="menuitem" data-pick="page"><span>Select current page</span><span class="n" data-n-page></span></button>' +
+      '<button role="menuitem" data-pick="all"><span>Select all</span><span class="n" data-n-all></span></button>' +
+      '<div class="menu-sep"></div>' +
+      '<button role="menuitem" data-pick="clear"><span>Clear selection</span></button>' +
+    '</div>';
+
+  const exportDd = (cls) =>
+    '<div class="dd"><button class="' + cls + '" data-export-toggle aria-haspopup="menu" aria-expanded="false">Export <span class="chev">&#9660;</span></button>' +
+      '<div class="dd-menu" role="menu" data-export-menu>' +
+        '<button role="menuitem" data-fmt="csv">CSV</button>' +
+        '<button role="menuitem" data-fmt="json">JSON</button>' +
+      '</div></div>';
+
+  const colsHead = cfg.columns.map(c => '<th' + (c.num ? ' class="num"' : '') + '>' + c.label + '</th>').join('');
+  const tableHtml =
+    '<div class="tbl-wrap"><table><thead><tr>' +
+      '<th class="col-cb">' + headerCb + '</th>' +
+      (ili ? '<th class="col-icons"></th>' : '') + colsHead +
+    '</tr></thead><tbody data-body></tbody></table></div>';
+
+  if (ili) {
+    root.className = 'ili';
+    root.innerHTML =
+      '<div class="ili-title">' + cfg.title + '</div>' +
+      '<div class="ili-body">' +
+        '<div class="ili-btns">' +
+          '<div class="dd"><button class="ili-btn" data-actions-toggle aria-haspopup="menu">Actions <span class="chev">&#9660;</span></button>' +
+            '<div class="dd-menu" role="menu" data-actions-menu>' +
+              '<button role="menuitem" data-act>Set Requested Amount</button>' +
+              '<button role="menuitem" data-act>Update Payment Status</button>' +
+              '<button role="menuitem" data-act>Remove Line Items</button>' +
+            '</div></div>' +
+          exportDd('ili-btn dark') +
+        '</div>' +
+        '<div class="ili-chips" data-chips>' +
+          cfg.chips.map(c =>
+            '<div class="dd"><button class="ili-chip" data-chip="' + c.key + '" aria-haspopup="true">' + c.label + ' <span class="chev">&#9660;</span></button>' +
+            '<div class="dd-menu chip-pop" data-pop="' + c.key + '">' +
+              (c.options
+                ? c.options.map(o => '<label><input type="checkbox" data-opt="' + c.key + '" value="' + o + '"> ' + o + '</label>').join('')
+                : '<input type="text" data-text="' + c.key + '" placeholder="Enter values, separated by commas" aria-label="' + c.label + '"><div class="note">Matches any value entered.</div>') +
+              '<button class="link" data-chip-clear="' + c.key + '">Clear</button>' +
+            '</div></div>').join('') +
+        '</div>' +
+        '<div class="ili-search" data-searchbox>' +
+          '<div class="q-ico"><span>?</span></div>' +
+          '<input type="text" data-q placeholder="Search: Vendor Invoice Number, Coupa Invoice ID, Payee Name" aria-label="Search">' +
+          '<button class="go" data-go>Search</button>' +
+          '<button class="x" data-x aria-label="Clear search">&times;</button>' +
+        '</div>' +
+        '<div class="ili-hint" data-hint></div>' +
+      '</div>' +
+      '<div class="ili-meta">' +
+        '<div class="left"><span data-showing></span><span class="sel-count" data-count></span></div>' +
+        '<div class="ili-pager"><button class="pg" data-prev aria-label="Previous page">&lsaquo; prev</button><span data-pages></span>' +
+          '<button class="pg" data-next aria-label="Next page">next &rsaquo;</button>' +
+          '<span>Show</span><select data-size aria-label="Rows per page"><option value="25">25 / Page</option><option value="50">50 / Page</option><option value="100">100 / Page</option></select></div>' +
+      '</div>' +
+      tableHtml;
+  } else {
+    root.innerHTML =
+      '<div class="card-head">' + cfg.title + '</div>' +
+      '<div class="toolbar">' +
+        '<input type="text" placeholder="Search" aria-label="Search ' + cfg.title + '" data-q>' +
+        '<select aria-label="' + cfg.filterLabel + '" data-f><option value="">' + cfg.filterLabel + ': All</option>' +
+          cfg.filterOptions.map(o => '<option>' + o + '</option>').join('') + '</select>' +
+        '<span class="spacer"></span>' +
+        '<span class="sel-count" data-count></span>' +
+        exportDd('btn') +
+      '</div>' +
+      tableHtml +
+      '<div class="pager">' +
+        '<span data-showing></span><span class="spacer"></span>' +
+        '<label>Rows per page <select data-size><option>10</option><option>25</option><option>50</option></select></label>' +
+        '<button data-prev aria-label="Previous page">&lsaquo; Prev</button>' +
+        '<span data-pageof></span>' +
+        '<button data-next aria-label="Next page">Next &rsaquo;</button>' +
+      '</div>';
+  }
+
+  const $ = s => root.querySelector(s);
+  const hdr = $('[data-hdr]'), menu = $('[data-menu]');
+  if (ili) $('[data-size]').value = String(st.size);
+
+  /* ── filtering ── */
+  function view() {
+    const q = st.q.trim().toLowerCase();
+    const keys = cfg.searchKeys || cfg.columns.map(c => c.key);
+    return cfg.rows.filter(r => {
+      if (st.filter && r[cfg.filterKey] !== st.filter) return false;
+      for (const key in st.chips) {
+        const f = st.chips[key];
+        if (f instanceof Set) { if (f.size && !f.has(r[key])) return false; }
+        else if (f) {
+          const terms = f.split(/[,\n]/).map(t => t.trim().toLowerCase()).filter(Boolean);
+          if (terms.length && !terms.some(t => String(r[key]).toLowerCase().includes(t))) return false;
+        }
+      }
+      return !q || keys.some(k => String(r[k]).toLowerCase().includes(q));
+    });
+  }
+  function pageRows(v) { const s = (st.page - 1) * st.size; return v.slice(s, s + st.size); }
+  function pages(v) { return Math.max(1, Math.ceil(v.length / st.size)); }
+  function filtersChanged() { st.selected.clear(); st.page = 1; render(); }
+
+  /* ── menus ── */
+  function closeAll(except) {
+    document.querySelectorAll('.menu.open, .dd-menu.open').forEach(m => { if (m !== except) m.classList.remove('open'); });
+    document.querySelectorAll('[aria-expanded=true]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  }
+  function closeMenu() { menu.classList.remove('open'); hdr.setAttribute('aria-expanded', 'false'); }
+  function openMenu() {
+    closeAll();
+    menu.classList.add('open'); hdr.setAttribute('aria-expanded', 'true');
+    const first = menu.querySelector('button:not(:disabled)'); if (first) first.focus();
+  }
+  function toggleDd(btn, pop) {
+    const was = pop.classList.contains('open');
+    closeAll();
+    if (!was) { pop.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
+  }
+
+  /* ── render ── */
+  function render() {
+    const v = view();
+    if (st.page > pages(v)) st.page = pages(v);
+    const rows = pageRows(v);
+    const total = v.length, sel = st.selected.size;
+
+    $('[data-body]').innerHTML = rows.length ? rows.map(r =>
+      '<tr class="' + (st.selected.has(r.id) ? 'selected' : '') + '">' +
+        '<td class="col-cb"><input type="checkbox" data-id="' + r.id + '" aria-label="Select ' + r.id + '"' + (st.selected.has(r.id) ? ' checked' : '') + '></td>' +
+        (ili ? '<td class="col-icons">' + ICONS + '</td>' : '') +
+        cfg.columns.map(c => '<td' + (c.num ? ' class="num"' : '') + '>' + (c.render ? c.render(r[c.key]) : r[c.key]) + '</td>').join('') +
+      '</tr>').join('') : '<tr><td colspan="' + (cfg.columns.length + 2) + '" class="empty">No rows match the current filters.</td></tr>';
+
+    hdr.setAttribute('aria-checked', sel === 0 ? 'false' : (sel === total && total > 0 ? 'true' : 'mixed'));
+
+    const cnt = $('[data-count]');
+    if (sel > 0) { cnt.className = 'sel-count has'; cnt.textContent = (ili ? '· ' : '') + num(sel) + ' of ' + num(total) + ' items are selected'; }
+    else { cnt.className = 'sel-count'; cnt.textContent = ili ? '' : num(total) + ' items'; }
+    menu.querySelector('[data-pick=clear]').disabled = sel === 0;
+    $('[data-n-page]').textContent = num(rows.length);
+    $('[data-n-all]').textContent = num(total);
+
+    const start = total ? (st.page - 1) * st.size + 1 : 0;
+    $('[data-showing]').textContent = 'Showing ' + start + ' to ' + Math.min(st.page * st.size, total) + ' of ' + num(total) + (ili ? ' results' : '');
+    $('[data-prev]').disabled = st.page <= 1;
+    $('[data-next]').disabled = st.page >= pages(v);
+    if (ili) {
+      const last = pages(v); let html = '';
+      const lo = Math.max(1, st.page - 2), hi = Math.min(last, lo + 4);
+      for (let p = Math.max(1, hi - 4); p <= hi; p++) html += '<button class="num' + (p === st.page ? ' cur' : '') + '" data-gopage="' + p + '">' + p + '</button> ';
+      $('[data-pages]').innerHTML = html;
+      $('[data-searchbox]').classList.toggle('active', !!st.q);
+      $('[data-hint]').textContent = st.q ? 'This search term matches part of a vendor invoice number, Coupa invoice ID, or payee name.' : '';
+      root.querySelectorAll('[data-chip]').forEach(b => {
+        const f = st.chips[b.dataset.chip];
+        const n = f instanceof Set ? f.size : (f ? f.split(/[,\n]/).filter(t => t.trim()).length : 0);
+        const c = cfg.chips.find(x => x.key === b.dataset.chip);
+        b.classList.toggle('active', n > 0);
+        b.innerHTML = c.label + (n ? ' (' + n + ')' : '') + ' <span class="chev">&#9660;</span>';
+      });
+    } else {
+      $('[data-pageof]').textContent = 'Page ' + st.page + ' of ' + pages(v);
+    }
+  }
+
+  /* ── events ── */
+  root.addEventListener('change', e => {
+    if (e.target.matches('input[type=checkbox][data-id]')) {
+      e.target.checked ? st.selected.add(e.target.dataset.id) : st.selected.delete(e.target.dataset.id);
+      render();
+    }
+    if (e.target.matches('[data-opt]')) {
+      const key = e.target.dataset.opt;
+      const set = st.chips[key] instanceof Set ? st.chips[key] : (st.chips[key] = new Set());
+      e.target.checked ? set.add(e.target.value) : set.delete(e.target.value);
+      filtersChanged();
+    }
+  });
+  root.addEventListener('input', e => {
+    if (e.target.matches('[data-text]')) { st.chips[e.target.dataset.text] = e.target.value; filtersChanged(); }
+  });
+  root.addEventListener('click', e => {
+    const chip = e.target.closest('[data-chip]');
+    if (chip) { e.stopPropagation(); toggleDd(chip, root.querySelector('[data-pop="' + chip.dataset.chip + '"]')); return; }
+    const clr = e.target.closest('[data-chip-clear]');
+    if (clr) {
+      const key = clr.dataset.chipClear; delete st.chips[key];
+      root.querySelectorAll('[data-opt="' + key + '"]').forEach(i => i.checked = false);
+      const t = root.querySelector('[data-text="' + key + '"]'); if (t) t.value = '';
+      filtersChanged(); return;
+    }
+    if (e.target.closest('.chip-pop')) { e.stopPropagation(); return; }
+    const gp = e.target.closest('[data-gopage]'); if (gp) { st.page = +gp.dataset.gopage; render(); }
+  });
+
+  hdr.addEventListener('click', e => { e.stopPropagation(); menu.classList.contains('open') ? closeMenu() : openMenu(); });
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('[data-pick]'); if (!b || b.disabled) return;
+    const v = view();
+    if (b.dataset.pick === 'clear') st.selected.clear();
+    else if (b.dataset.pick === 'page') pageRows(v).forEach(r => st.selected.add(r.id));
+    else v.forEach(r => st.selected.add(r.id));
+    closeMenu(); render(); hdr.focus();
+  });
+  menu.addEventListener('keydown', e => {
+    const items = [...menu.querySelectorAll('button:not(:disabled)')], i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    if (e.key === 'Escape') { closeMenu(); hdr.focus(); }
+  });
+  document.addEventListener('click', () => closeAll());
+
+  if (ili) {
+    const q = $('[data-q]');
+    const run = () => { st.q = q.value; filtersChanged(); };
+    $('[data-go]').addEventListener('click', run);
+    q.addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+    $('[data-x]').addEventListener('click', () => { q.value = ''; run(); });
+    const aT = $('[data-actions-toggle]'), aM = $('[data-actions-menu]');
+    aT.addEventListener('click', e => { e.stopPropagation(); toggleDd(aT, aM); });
+    aM.addEventListener('click', () => { closeAll(); toast('Actions are not part of this prototype.'); });
+    $('[data-size]').addEventListener('change', e => { st.size = +e.target.value; st.page = 1; render(); });
+  } else {
+    $('[data-q]').addEventListener('input', e => { st.q = e.target.value; filtersChanged(); });
+    $('[data-f]').addEventListener('change', e => { st.filter = e.target.value; filtersChanged(); });
+    $('[data-size]').addEventListener('change', e => { st.size = +e.target.value; st.page = 1; render(); });
+  }
+  $('[data-prev]').addEventListener('click', () => { st.page--; render(); });
+  $('[data-next]').addEventListener('click', () => { st.page++; render(); });
+
+  const xToggle = $('[data-export-toggle]'), xMenu = $('[data-export-menu]');
+  xToggle.addEventListener('click', e => { e.stopPropagation(); toggleDd(xToggle, xMenu); });
+  xMenu.addEventListener('click', e => {
+    const fb = e.target.closest('[data-fmt]'); if (!fb) return;
+    closeAll();
+    const fmt = fb.dataset.fmt;
+    const v = view();
+    const out = st.selected.size ? v.filter(r => st.selected.has(r.id)) : v;
+    let body, mime;
+    if (fmt === 'json') {
+      body = JSON.stringify(out.map(r => { const o = {}; cfg.columns.forEach(c => o[c.label] = r[c.key]); return o; }), null, 2);
+      mime = 'application/json';
+    } else {
+      body = [cfg.columns.map(c => csvCell(c.label)).join(',')].concat(
+        out.map(r => cfg.columns.map(c => csvCell(r[c.key])).join(','))).join('\n');
+      mime = 'text/csv';
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([body], { type: mime }));
+    a.download = cfg.file + '.' + fmt; document.body.appendChild(a); a.click(); a.remove();
+    const filtered = st.q || st.filter || Object.keys(st.chips).some(k => { const f = st.chips[k]; return f instanceof Set ? f.size : f; });
+    toast(st.selected.size
+      ? 'Exported <b>' + num(out.length) + ' selected</b> rows from ' + cfg.title + '.'
+      : 'Nothing selected, so exported <b>all ' + num(out.length) + ' rows</b>' + (filtered ? ' matching the current filters' : '') + ' from ' + cfg.title + '.');
+  });
+
+  render();
+}
+
+/* ───────────────────────── INSTANCES ───────────────────────── */
+SelectableTable({
+  mount: 'mount-lines', ili: true, title: 'Invoice Line Items', file: 'invoice_line_items', size: 25,
+  rows: DATA_ILI,
+  searchKeys: ['vendorInvoice', 'coupa', 'payee'],
+  chips: [
+    { key: 'ppid', label: 'Provider Package IDs' },
+    { key: 'rr', label: 'Record Request IDs' },
+    { key: 'vendorInvoice', label: 'Vendor Invoice Numbers' },
+    { key: 'coupa', label: 'Coupa Invoice IDs' },
+    { key: 'rtStatus', label: 'Retrieval Target Status', options: RT_STATUS },
+    { key: 'paidVia', label: 'Paid Via', options: PAID_VIA },
+    { key: 'payee', label: 'Payee Name' },
+    { key: 'approval', label: 'Approval Status', options: APPROVAL },
+    { key: 'rtReason', label: 'Retrieval Target Status Reason', options: RT_REASON },
+    { key: 'approvalReason', label: 'Approval Status Reason', options: APPROVAL_REASON }
+  ],
+  columns: [
+    { key: 'cc', label: 'CC', render: pillCC },
+    { key: 'billable', label: 'Client Billable', render: pillBill },
+    { key: 'invoice', label: 'Invoice' },
+    { key: 'vendorInvoice', label: 'Vendor Invoice' },
+    { key: 'subInvoice', label: 'Sub-Invoice Number' },
+    { key: 'payee', label: 'Payee Name' },
+    { key: 'tin', label: 'Provider Group TIN' },
+    { key: 'requested', label: 'Amount Requested' },
+    { key: 'approvedFee', label: 'Approved Fee' },
+    { key: 'feeDetails', label: 'Fee Details' },
+    { key: 'clientApproved', label: 'Amount Client Approved' }
+  ]
+});
+
+SelectableTable({
+  mount: 'mount-shell-lines', title: 'Invoice Line Items (this invoice)', file: 'INV-20418_line_items',
+  rows: DATA_SHELL_LINES, filterKey: 'status', filterLabel: 'Status', filterOptions: LINE_STATUSES,
+  columns: [
+    { key: 'id', label: 'Line Item ID' }, { key: 'rr', label: 'Record Request ID' },
+    { key: 'amount', label: 'Amount', num: true, render: money }, { key: 'status', label: 'Status', render: badge }
+  ]
+});
+
+SelectableTable({
+  mount: 'mount-shell-search', title: 'Record Search', file: 'record_search',
+  rows: DATA_RECORDS, filterKey: 'project', filterLabel: 'Project', filterOptions: PROJECTS.map(p => p[0]),
+  columns: [
+    { key: 'id', label: 'Record Request ID' }, { key: 'member', label: 'Member' }, { key: 'provider', label: 'Provider' },
+    { key: 'dos', label: 'DOS' }, { key: 'project', label: 'Project' }, { key: 'status', label: 'Status', render: badge }
+  ]
+});
+
+/* nav */
+document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === b.dataset.page));
+}));
+</script>
+</body>
+</html>
